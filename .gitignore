@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+history/
+active_profile.json
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
