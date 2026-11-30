@@ -5,6 +5,7 @@ from pathlib import Path
 
 from conversation_engine import ConversationEngine
 from plum_assistant import PlumAssistant
+from memory_engine import MemoryEngine
 
 
 class FakeLLM:
@@ -43,6 +44,7 @@ class PlumAssistantTests(unittest.TestCase):
         self.app = PlumAssistant(
             conversations=conversations,
             llm=self.fake_llm,
+            memory=MemoryEngine(root / 'memories.json'),
         )
 
     def tearDown(self):
@@ -105,6 +107,35 @@ class PlumAssistantTests(unittest.TestCase):
             self.app.chat("vas", "Проверка")
 
         self.assertEqual(self.app.conversations.history("vas"), [])
+
+
+    def test_remember_command(self):
+        result = self.app.chat("vas", "Запомни: любимый цвет = синий")
+        self.assertEqual(result["response"], "Запомнил: любимый цвет.")
+        self.assertEqual(
+            self.app.memory.recall("vas", "любимый цвет"), "синий"
+        )
+
+    def test_recall_command(self):
+        self.app.memory.remember("vas", "город", "Париж")
+        result = self.app.chat("vas", "Что ты помнишь?")
+        self.assertIn("город: Париж", result["response"])
+
+    def test_forget_command(self):
+        self.app.memory.remember("vas", "город", "Париж")
+        result = self.app.chat("vas", "Забудь: город")
+        self.assertEqual(result["response"], "Забыл: город.")
+        self.assertIsNone(self.app.memory.recall("vas", "город"))
+
+    def test_memory_commands_do_not_call_llm(self):
+        self.app.chat("vas", "Запомни: тест = работает")
+        self.assertFalse(hasattr(self.fake_llm, "messages"))
+
+    def test_memory_command_profiles_are_isolated(self):
+        self.app.memory.remember("vas", "секрет", "значение")
+        result = self.app.chat("guest", "Что ты помнишь?")
+        self.assertEqual(result["response"], "Пока ничего не сохранено.")
+
 
 
 if __name__ == "__main__":
